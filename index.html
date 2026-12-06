@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14213d">
+<title>Stanley Order Manager</title>
+<style>
+:root{--navy:#14213d;--blue:#2563eb;--bg:#f3f6fb;--muted:#64748b;--line:#e2e8f0}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:#172033}
+header{background:var(--navy);color:white;padding:22px 18px 18px}header h1{font-size:21px;margin:0}header p{margin:5px 0 0;color:#cbd5e1;font-size:13px}
+main{max-width:760px;margin:auto;padding:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:13px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{font-size:22px}
+h2{font-size:16px;margin:0 0 12px}.panel{margin-bottom:14px}
+form{display:grid;gap:10px}label{font-size:12px;font-weight:650;color:#475569}input,select,button{font:inherit}input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white;margin-top:4px}
+button{border:0;border-radius:9px;padding:11px 14px;background:var(--blue);color:white;font-weight:650;cursor:pointer}.secondary{background:#e8eef9;color:#1e3a8a}.danger{background:#fee2e2;color:#991b1b}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{font-size:12px;padding:8px 10px}
+.order{border-top:1px solid var(--line);padding:12px 0}.order:first-child{border-top:0}.order-top{display:flex;justify-content:space-between;gap:8px;align-items:start}.order strong{font-size:14px}.meta{font-size:12px;color:var(--muted);margin-top:4px}
+.pill{font-size:11px;border-radius:20px;padding:4px 8px;background:#eff6ff;color:#1d4ed8;white-space:nowrap}.empty{color:var(--muted);font-size:13px;padding:10px 0}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px 16px 26px}
+@media(max-width:420px){.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header><h1>Stanley Order Manager</h1><p>Organise tes clients et tes commandes simplement.</p></header>
+<main>
+<section class="stats">
+ <div class="stat"><small>Commandes</small><strong id="total">0</strong></div>
+ <div class="stat"><small>En attente</small><strong id="pending">0</strong></div>
+ <div class="stat"><small>Ventes terminées</small><strong id="sales">$0.00</strong></div>
+</section>
+<section class="panel">
+ <h2>Ajouter une commande</h2>
+ <form id="orderForm">
+  <label>Nom du client<input id="customer" maxlength="60" required placeholder="Ex. Alex"></label>
+  <label>Nom du produit ou service<input id="item" maxlength="80" required placeholder="Ex. Création d'un logo"></label>
+  <label>Montant (USD)<input id="amount" type="number" min="0" step="0.01" required placeholder="Ex. 25"></label>
+  <label>Type de client<select id="kind"><option>Vendeur en ligne</option><option>Petite boutique</option><option>Prestataire de services</option></select></label>
+  <button type="submit">Enregistrer la commande</button>
+ </form>
+</section>
+<section class="panel">
+ <h2>Liste des commandes</h2>
+ <div id="orders"><p class="empty">Aucune commande pour le moment. Ajoute une commande de test ci-dessus.</p></div>
+ <div class="actions"><button class="secondary" id="export">Exporter les données (CSV)</button><button class="danger" id="clear">Effacer les données de démonstration</button></div>
+</section>
+</main>
+<footer>Prototype de démonstration • Données enregistrées uniquement dans ce navigateur/appareil.</footer>
+<script>
+const KEY='stanley_order_manager_demo_v1';
+let orders=[];
+try{orders=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(orders))orders=[]}catch(e){orders=[]}
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(orders));render()}
+function render(){
+ $('total').textContent=orders.length;
+ $('pending').textContent=orders.filter(o=>o.status!=='Terminée').length;
+ const sum=orders.filter(o=>o.status==='Terminée').reduce((n,o)=>n+Number(o.amount),0);
+ $('sales').textContent='$'+sum.toFixed(2);
+ const box=$('orders');
+ if(!orders.length){box.innerHTML='<p class="empty">Aucune commande pour le moment. Ajoute une commande de test ci-dessus.</p>';return}
+ box.innerHTML='';
+ [...orders].reverse().forEach(o=>{
+  const el=document.createElement('div');el.className='order';
+  const top=document.createElement('div');top.className='order-top';
+  const left=document.createElement('div');const name=document.createElement('strong');name.textContent=o.item;
+  const meta=document.createElement('div');meta.className='meta';meta.textContent=o.customer+' • '+o.kind+' • $'+Number(o.amount).toFixed(2);
+  left.append(name,meta);const pill=document.createElement('span');pill.className='pill';pill.textContent=o.status;top.append(left,pill);
+  const actions=document.createElement('div');actions.className='actions';actions.style.marginTop='9px';
+  const toggle=document.createElement('button');toggle.className='secondary';toggle.textContent=o.status==='Terminée'?'Remettre en attente':'Marquer terminée';
+  toggle.onclick=()=>{const found=orders.find(x=>x.id===o.id);found.status=found.status==='Terminée'?'En attente':'Terminée';save()};
+  const del=document.createElement('button');del.className='danger';del.textContent='Supprimer';del.onclick=()=>{orders=orders.filter(x=>x.id!==o.id);save()};
+  actions.append(toggle,del);el.append(top,actions);box.append(el);
+ });
+}
+$('orderForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ orders.push({id:Date.now(),customer:$('customer').value.trim(),item:$('item').value.trim(),amount:Number($('amount').value),kind:$('kind').value,status:'En attente'});
+ e.target.reset();save();
+});
+$('clear').onclick=()=>{if(confirm('Effacer toutes les commandes enregistrées dans ce navigateur ?')){orders=[];save()}};
+$('export').onclick=()=>{
+ if(!orders.length){alert('Aucune donnée à exporter.');return}
+ const rows=[['Client','Produit ou service','Montant USD','Catégorie','Statut'],...orders.map(o=>[o.customer,o.item,o.amount,o.kind,o.status])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n');
+ const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='stanley-commandes-demo.csv';a.click();URL.revokeObjectURL(url);
+};
+render();
+</script>
+</body>
+</html>
